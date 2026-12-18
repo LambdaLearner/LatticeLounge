@@ -1,56 +1,62 @@
 # LatticeLounge: Virtual SEM metrology agent
 
-Team LatticeLounge, Universal SEM Metrology hackathon. Final result: **14,494.1 points, 2nd of 10 teams, 15 of 16 tasks solved**
+Team LatticeLounge, Universal SEM Metrology hackathon. **14,494.1 points, 2nd of 10 teams, 15 of 16 tasks solved**
 (best attempt per task across the team).
 
-- `sem_agent_v9_hosted.ipynb`: the previous notebook (v9 controller on the hosted twin)
-- `sem_agent_v10_hosted.ipynb`: **the final notebook (v10)**, with the code behind the team's best score on each task inside
+- `sem_agent_v10_hosted.ipynb`: **the final notebook**, the complete agent for all 16 tasks with its code inside.
+  Open it in Colab or Jupyter with the secret `SEM_KEY`, run sections 0 and 1, then section 2 (sandbox dry run),
+  3 (scored run: rehearses, then asks you to type the task number) or 4 (submit or give up a held run).
+- `sem_agent_v9_hosted.ipynb`: the previous notebook
+- [What changed from v9 to v10](docs/v10_changes.md), with pictures
 
-## What v10 changes
+## How every run works
 
-### 1. Pick the acquisition
+1. **Align the column.** Runs start misaligned: source tilt and shift, aperture and stigmator centre are restored.
+2. **Find the target.** Code ranks candidates on SE and BSE survey frames; Claude (optional) picks and confirms.
+3. **Zoom in**, refocusing and correcting astigmatism at each level, until the feature spans enough pixels.
+4. **Measure and check.** Submit at once if the checks pass (the score falls as exp(−t/500)); else hold for a person.
 
-Only two tasks need finer acquisition. The other 14 run exactly as before.
+Electrode width and height use **finer acquisition** (4x zoom frames, a tilt series) plus an independent
+cross-check; the other 14 tasks use **standard acquisition**.
 
-| Acquisition | Tasks | How |
-| --- | --- | --- |
-| **Finer** | Electrode width (1), Height (13) | 4x zoom on the fingers; tilt series of the side wall |
-| Standard | The other 14 | Unchanged: the package controller for electrode pitch (5), the notebook agent for the rest |
+## Approach per task (team best in italics)
 
-### 2. Zoom in 4x for width
+<img src="docs/specimens.png" alt="The four specimens: MEMS comb drive, photonic chip, metalens, ASIC" width="100%">
 
-The finger edge spans only a few pixels. The tolerance is 86 nm (2 % of 4.3 µm). A normal image puts 1 sample inside it, and the 4x zoom puts 6.
+### MEMS comb drive
 
-<img src="docs/edge_profile.png" alt="Edge profile, normal image vs 4x zoom" width="78%">
+- **1. Electrode width: zoom in 4x on the edges.** Two 4x BSE frames put 6 samples inside the 86 nm tolerance
+  instead of 1. Edges at the 50 % level, offset calibrated on known chips (28 of 28 exact). *976.3*
+- **5. Electrode pitch: skip the fixed finger.** Moving finger centre to the next moving finger centre, measured in an
+  SE and a BSE frame that must agree. *990.0*
+- **9. Electrode gap: sort the gaps.** The gaps beside a moving finger alternate narrow and wide; the median of the
+  narrow set is reported, measured on fresh area. *989.5*
+- **13. Electrode height: tilt the stage.** A normal and three tilted 4x views show the side wall, whose apparent
+  width grows as w cos t + h sin t; a wall-base correction from known chips refines h. *Still open*
 
-### 3. Tilt the stage for height
+### Photonic chip
 
-Looking straight down shows only the top of a finger. Tilting the stage brings the side wall into view, and the height comes from how that wall band grows with tilt.
+- **2. Grating pitch: fit a line through the teeth.** SE at 1.75 kV with 8 periods in view; the pitch is the slope of
+  tooth centre against tooth number, with all spacings within 5 %. *926.4*
+- **11. Grating duty cycle: tooth width over pitch.** The median tooth width divided by the fitted pitch. *993.1*
+- **7. Spiral spacing: look through the heater.** BSE at 10 kV for the buried waveguide, halfway out where the turns
+  are nearly straight; the median of small tiles if one crop is not regular. *912.3*
+- **15. Cladding heights: tilt the stage.** The tilt fit gives the height of every ridge; the oxide wall to nitride
+  block ratio is checked against the frames before it goes in. *965.9*
 
-<img src="docs/tilt_series.png" alt="Tilt series" width="100%">
+### Metalens
 
-### 4. Cross-check
+- **8. Lens diameter: fit a circle to the rim.** The whole lens fills 60 % of the field; rim residual under 0.5 %.
+  *955.7*
+- **4. Lattice period: read along the fast scan.** In the test field beside the lens, the period along x, since drift
+  squeezes the slow axis by a few %. *979.4*
+- **12. Pillar diameter: correct for drift.** Area-equivalent diameter divided by the root of the y/x stretch; the
+  pillars must agree within 8 %. *992.6*
 
-The code measures the same frames a second way, so this check takes no extra microscope time.
+### ASIC
 
-- **Width:** edge at the 50 % level on the 4x zoom vs edge at the steepest slope on the normal image.
-- **Height:** each tilted frame is solved for the height on its own, and the median is used.
-
-If the two agree within 5 % (width) or 4 % (height), the value is submitted. Otherwise the run is held for a person.
-
-## Results of the new parts
-
-| Task | Scored | Note |
-| --- | --- | --- |
-| Electrode width (1) | **976.3** | 4.30 µm, cross-check agreed (1.4 %); 28 of 28 known chips exact |
-| Height (13) | still open | Blurred views; 13.4 µm went in although the cross-check (14.1 µm) flagged it. Known chips: average 600 to 865 |
-
-## Run it
-
-Open `sem_agent_v10_hosted.ipynb` (Colab or Jupyter) and add the competition key as the secret `SEM_KEY`.
-Run sections 0 and 1 once, then:
-
-1. **Sandbox dry run** (section 2): set `TASK`, run. No attempt is used.
-2. **Scored run** (section 3): set `TASK` and `GO = True`. It rehearses in the sandbox first, then asks you to
-   type the task number before the challenge starts.
-3. **Held run** (section 4): submit a value or give up on a run left open by a flagged value.
+- **3. Bond pad side: see the metal in BSE.** BSE shows the metal under the passivation too. Edges come from
+  projections on both axes, and the two sides must agree within 2 %. *896.9*
+- **6, 10, 14, 16. Track widths M4, M3, M2, M1: tell the bands apart by track direction.** BSE at 3.9 kV; the four
+  bands look alike, but M1 and M3 tracks run across and M2 and M4 along. The k-th band from the left is zoomed and
+  measured. *992.8, 983.0, 965.0, 975.2*
